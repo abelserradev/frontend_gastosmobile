@@ -44,19 +44,19 @@ importers:
         version: 20.3.43(9cee555216cdc24d9825631f60a36b12)
       '@capacitor-firebase/authentication':
         specifier: ^8.6.0
-        version: 8.6.0(@capacitor/core@8.6.2)(firebase@12.19.0)
+        version: 8.6.0(@capacitor/core@8.6.3)(firebase@12.19.0)
       '@capacitor/android':
         specifier: ^8.6.2
-        version: 8.6.2(@capacitor/core@8.6.2)
+        version: 8.6.2(@capacitor/core@8.6.3)
       '@capacitor/cli':
         specifier: ^8.6.2
         version: 8.6.2
       '@capacitor/core':
-        specifier: ^8.6.2
-        version: 8.6.2
+        specifier: ^8.6.3
+        version: 8.6.3
       '@capacitor/share':
         specifier: ^8.0.3
-        version: 8.0.3(@capacitor/core@8.6.2)
+        version: 8.0.3(@capacitor/core@8.6.3)
       chart.js:
         specifier: ^4.6.1
         version: 4.6.1
@@ -1040,8 +1040,8 @@ packages:
     engines: {node: '>=22.0.0'}
     hasBin: true
 
-  '@capacitor/core@8.6.2':
-    resolution: {integrity: sha512-UEb9crRuqEAe2Iu2eGOEuQ8rLQxpwg7ZZIpl17UJoytEpnV1e4oXXW0K7yYS2NsCOGmJjyLeKjNlgG7tkAoX8g==}
+  '@capacitor/core@8.6.3':
+    resolution: {integrity: sha512-WJ/DM2OTriEED5sI4jUyJU0NL3QJ/YenS2+SepW/nghMA5ixFJhm8NqGWdqDYYg+eRtJkjD8PcXtIxy4zTP0PA==}
 
   '@capacitor/share@8.0.3':
     resolution: {integrity: sha512-gnvZBV1NPu2B8vd1UKncR56G15ueHd0aZLqgDov++t3SmTBG9Q0VrAZ1VnHn5stxlmglVaTb4RwopMgbpLzroA==}
@@ -6951,15 +6951,15 @@ snapshots:
       '@babel/helper-string-parser': 7.29.14
       '@babel/helper-validator-identifier': 7.29.7
 
-  '@capacitor-firebase/authentication@8.6.0(@capacitor/core@8.6.2)(firebase@12.19.0)':
+  '@capacitor-firebase/authentication@8.6.0(@capacitor/core@8.6.3)(firebase@12.19.0)':
     dependencies:
-      '@capacitor/core': 8.6.2
+      '@capacitor/core': 8.6.3
     optionalDependencies:
       firebase: 12.19.0
 
-  '@capacitor/android@8.6.2(@capacitor/core@8.6.2)':
+  '@capacitor/android@8.6.2(@capacitor/core@8.6.3)':
     dependencies:
-      '@capacitor/core': 8.6.2
+      '@capacitor/core': 8.6.3
 
   '@capacitor/cli@8.6.2':
     dependencies:
@@ -6984,13 +6984,13 @@ snapshots:
     transitivePeerDependencies:
       - supports-color
 
-  '@capacitor/core@8.6.2':
+  '@capacitor/core@8.6.3':
     dependencies:
       tslib: 2.9.1
 
-  '@capacitor/share@8.0.3(@capacitor/core@8.6.2)':
+  '@capacitor/share@8.0.3(@capacitor/core@8.6.3)':
     dependencies:
-      '@capacitor/core': 8.6.2
+      '@capacitor/core': 8.6.3
 
   '@colors/colors@1.5.0': {}
 
