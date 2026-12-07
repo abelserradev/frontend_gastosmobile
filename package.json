@@ -34,7 +34,7 @@
     "@angular/platform-server": "^20.3.35",
     "@angular/router": "^20.3.35",
     "@angular/ssr": "^20.3.43",
-    "@capacitor-firebase/authentication": "^8.6.0",
+    "@capacitor-firebase/authentication": "^8.7.0",
     "@capacitor/android": "^8.6.2",
     "@capacitor/cli": "^8.6.2",
     "@capacitor/core": "^8.6.2",
