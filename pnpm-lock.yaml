@@ -43,8 +43,8 @@ importers:
         specifier: ^20.3.43
         version: 20.3.43(9cee555216cdc24d9825631f60a36b12)
       '@capacitor-firebase/authentication':
-        specifier: ^8.6.0
-        version: 8.6.0(@capacitor/core@8.6.2)(firebase@12.19.0)
+        specifier: ^8.7.0
+        version: 8.7.0(@capacitor/core@8.6.2)(firebase@12.19.0)
       '@capacitor/android':
         specifier: ^8.6.2
         version: 8.6.2(@capacitor/core@8.6.2)
@@ -1021,8 +1021,8 @@ packages:
     resolution: {integrity: sha512-UjI/dKmwJwT9pOszJitq2G6EObZPnsZUfdCr92z2TlF3EZK9J3EdfOKUrCzHl6wFthbzwhzl1Soc/UIwxRiq6w==}
     engines: {node: '>=6.9.0'}
 
-  '@capacitor-firebase/authentication@8.6.0':
-    resolution: {integrity: sha512-ePL+7lVEt5eSFiTTI2Mi/B53oB00B8Wd7Nc3WroYiLybgnfFs49yvcO90cjImk2keY7sGT7CGgmquLcxVaHzyw==}
+  '@capacitor-firebase/authentication@8.7.0':
+    resolution: {integrity: sha512-LVX1VCBr+2FRKjV0scVNKDMyXIICd2JCOcPDvwzLli5eaVuBeEGV9ZczJmEJSt5LVqH0m33Rkhkyn2NSbaAwHg==}
     peerDependencies:
       '@capacitor/core': '>=8.0.0'
       firebase: ^12.6.0
@@ -6951,7 +6951,7 @@ snapshots:
       '@babel/helper-string-parser': 7.29.14
       '@babel/helper-validator-identifier': 7.29.7
 
-  '@capacitor-firebase/authentication@8.6.0(@capacitor/core@8.6.2)(firebase@12.19.0)':
+  '@capacitor-firebase/authentication@8.7.0(@capacitor/core@8.6.2)(firebase@12.19.0)':
     dependencies:
       '@capacitor/core': 8.6.2
     optionalDependencies:
