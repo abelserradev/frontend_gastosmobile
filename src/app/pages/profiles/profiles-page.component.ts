@@ -48,6 +48,8 @@ export class ProfilesPageComponent implements OnInit {
   profileType: ProfileType = 'familiar';
 
   profiles: UserProfile[] = [];
+  /** Aviso al llegar desde inventario u otras rutas (query `notice`). */
+  pageNotice: string | null = null;
   membersModalOpen = false;
   membersProfileId: string | null = null;
   membersProfileName: string | null = null;
@@ -82,11 +84,23 @@ export class ProfilesPageComponent implements OnInit {
     return cameFromExpenses(this.route);
   }
 
+  get pageHeading(): string {
+    return this.profiles.length > 0 ? 'Mis perfiles' : 'Crear perfiles';
+  }
+
+  get pageSubheading(): string {
+    if (this.profiles.length > 0) {
+      return 'Elige un perfil o crea uno nuevo para organizar gastos';
+    }
+    return 'Gestiona gastos familiares o grupales';
+  }
+
   ngOnInit(): void {
     if (!this.auth.hasSession()) {
       void this.router.navigate(['/login']);
       return;
     }
+    this.resolveNoticeFromQuery();
     getStateWithAutoRollover(this.meApi).subscribe({
       next: (s) => {
         if (needsSetupScreen(s)) {
@@ -107,6 +121,24 @@ export class ProfilesPageComponent implements OnInit {
         globalThis.alert(formatApiHttpError(err));
       },
     });
+  }
+
+  private resolveNoticeFromQuery(): void {
+    const notice = this.route.snapshot.queryParamMap.get('notice');
+    if (notice === 'inventory-needs-comercio') {
+      this.pageNotice =
+        'El inventario solo está disponible en perfiles de tipo Comercio. Crea o elige un perfil Comercio para continuar.';
+      void this.router.navigate([], {
+        relativeTo: this.route,
+        queryParams: { notice: null },
+        queryParamsHandling: 'merge',
+        replaceUrl: true,
+      });
+    }
+  }
+
+  dismissNotice(): void {
+    this.pageNotice = null;
   }
 
   handleAddProfile(): void {

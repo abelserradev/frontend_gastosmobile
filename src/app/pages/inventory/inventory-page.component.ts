@@ -102,19 +102,26 @@ export class InventoryPageComponent implements OnInit {
     // Obtener profileId de query params
     const pid = this.route.snapshot.queryParamMap.get('profileId');
     if (!pid) {
-      // Si no hay profileId, ir a selección de perfiles
-      void this.router.navigate(['/profiles']);
+      void this.router.navigate(['/profiles'], {
+        queryParams: { notice: 'inventory-needs-comercio' },
+      });
       return;
     }
 
     this.profileId.set(pid);
+
+    const redirectInventoryUnavailable = (): void => {
+      void this.router.navigate(['/profiles'], {
+        queryParams: { notice: 'inventory-needs-comercio' },
+      });
+    };
 
     const ensureProfileAndLoad = (): void => {
       const profiles = this.appContext.profiles();
       const profile = profiles.find((p) => p.id === pid);
       if (profile) {
         if (profile.type !== 'comercio') {
-          void this.router.navigate(['/profiles']);
+          redirectInventoryUnavailable();
           return;
         }
         this.applyProfileMeta(profile);
@@ -127,14 +134,14 @@ export class InventoryPageComponent implements OnInit {
           this.appContext.setProfiles(list);
           const found = list.find((p) => p.id === pid);
           if (found?.type !== 'comercio') {
-            void this.router.navigate(['/profiles']);
+            redirectInventoryUnavailable();
             return;
           }
           this.applyProfileMeta(found);
           this.loadBranches();
           this.loadData();
         },
-        error: () => void this.router.navigate(['/profiles']),
+        error: () => redirectInventoryUnavailable(),
       });
     };
 

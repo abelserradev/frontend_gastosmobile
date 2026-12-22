@@ -43,412 +43,434 @@
             Spend$ave
           }
         </h1>
-        @if (monthlyRenewal) {
-          <p class="text-sm text-muted-foreground mt-2 max-w-sm mx-auto">
-            @if (hasSurplusPrompt) {
-              Te sobraron
-              <strong>${{ surplusUsd | number: '1.2-2' }}</strong> del mes
-              anterior. Confirma tu ingreso y decide si sumarlos al mes que
-              comienza.
-            } @else {
-              Nuevo mes: confirma tu ingreso para seguir registrando gastos. El
-              historial de meses anteriores no se pierde.
-            }
-          </p>
-        } @else if (fromExpenses) {
-          <p class="text-sm text-muted-foreground mt-2 max-w-sm mx-auto">
-            Actualiza ingreso, moneda o categorías de gasto. El historial de
-            meses anteriores no cambia.
-          </p>
-        } @else {
-          <p class="text-sm text-muted-foreground mt-1">
-            Configura tu perfil financiero básico
-          </p>
+        @if (stateReady && !redirectingAway) {
+          @if (monthlyRenewal) {
+            <p class="text-sm text-muted-foreground mt-2 max-w-sm mx-auto">
+              @if (hasSurplusPrompt) {
+                Te sobraron
+                <strong>${{ surplusUsd | number: '1.2-2' }}</strong> del mes
+                anterior. Confirma tu ingreso y decide si sumarlos al mes que
+                comienza.
+              } @else {
+                Nuevo mes: confirma tu ingreso para seguir registrando gastos.
+                El historial de meses anteriores no se pierde.
+              }
+            </p>
+          } @else if (fromExpenses) {
+            <p class="text-sm text-muted-foreground mt-2 max-w-sm mx-auto">
+              Actualiza ingreso, moneda o categorías de gasto. El historial de
+              meses anteriores no cambia.
+            </p>
+          } @else {
+            <p class="text-sm text-muted-foreground mt-1">
+              Configura tu perfil financiero básico
+            </p>
+          }
         }
       </div>
 
-      <form (ngSubmit)="handleSubmit()" class="space-y-6">
-        <!-- Selector de moneda -->
-        <fieldset class="border-0 p-0 m-0 min-w-0">
-          <legend
-            class="float-none block w-full px-0 text-xs font-bold uppercase tracking-wider text-muted-foreground mb-3"
-          >
-            Tipo de Moneda Principal
-          </legend>
-          <div
-            class="grid grid-cols-2 gap-3 p-1 bg-muted rounded-xl border border-border"
-          >
-            <button
-              type="button"
-              (click)="selectCurrency('USD')"
-              [ngClass]="{
-                'bg-card text-foreground shadow-sm border border-border':
-                  currency === 'USD',
-                'text-muted-foreground hover:text-foreground':
-                  currency !== 'USD',
-              }"
-              class="py-2.5 text-sm font-bold rounded-lg transition-all duration-200"
-            >
-              USD ($)
-            </button>
-            <button
-              type="button"
-              (click)="selectCurrency('BS')"
-              [ngClass]="{
-                'bg-primary text-primary-foreground shadow-md':
-                  currency === 'BS',
-                'text-muted-foreground hover:text-foreground':
-                  currency !== 'BS',
-              }"
-              class="py-2.5 text-sm font-bold rounded-lg transition-all duration-200"
-            >
-              BS (Bs.)
-            </button>
-          </div>
-        </fieldset>
-
-        <!-- Nota sobre el anclaje en Bs — solo cuando aplica -->
-        @if (currency === 'BS') {
-          <div
-            class="p-4 bg-muted/60 rounded-xl border border-border/60 text-xs text-muted-foreground leading-relaxed"
-          >
-            <span class="font-bold text-foreground">Nota de conversión:</span>
-            Los gastos se anclan en
-            <span class="font-semibold text-foreground">Bolívares (BsD.)</span>
-            como valor nominal fijo. El equivalente en USD fluctúa
-            automáticamente con la tasa oficial, reflejando los cambios reales
-            en tu poder adquisitivo.
-          </div>
-        }
-
-        <!-- Tasa BCV del día -->
-        @if (currency === 'BS') {
-          @if (bcvLoading) {
-            <div
-              class="flex items-center justify-between p-3.5 bg-card border border-border rounded-xl animate-pulse"
-            >
-              <div class="flex items-center gap-2">
-                <span
-                  class="h-2 w-2 rounded-full bg-muted-foreground/40"
-                ></span>
-                <span class="text-xs font-mono text-muted-foreground"
-                  >Consultando tasa BCV…</span
-                >
-              </div>
-              <span class="text-sm font-bold font-mono text-muted-foreground"
-                >— Bs / USD</span
-              >
-            </div>
-          } @else if (bcvVesPerUsd != null) {
-            <div
-              class="flex items-center justify-between p-3.5 bg-card border border-border rounded-xl"
-            >
-              <div class="flex items-center gap-2">
-                <span class="relative flex h-2 w-2 shrink-0">
-                  @if (bcvStale) {
-                    <span
-                      class="relative inline-flex rounded-full h-2 w-2 bg-secondary"
-                    ></span>
-                  } @else {
-                    <span
-                      class="animate-ping absolute inline-flex h-full w-full rounded-full bg-accent opacity-75"
-                    ></span>
-                    <span
-                      class="relative inline-flex rounded-full h-2 w-2 bg-accent"
-                    ></span>
-                  }
-                </span>
-                <span class="text-xs font-mono text-muted-foreground">
-                  Tasa BCV · {{ bcvRateDisplayDate }}
-                  @if (bcvStale) {
-                    <span class="text-secondary"> (respaldada)</span>
-                  }
-                </span>
-              </div>
-              <span
-                class="text-sm font-bold font-mono text-foreground tabular-nums"
-              >
-                {{ bcvVesPerUsd | number: '1.2-4' }} Bs / USD
-              </span>
-            </div>
-            @if (bcvError && bcvStale) {
-              <p
-                class="mt-2 text-xs text-muted-foreground border border-border/70 rounded-lg px-3 py-2 bg-muted/40"
-              >
-                {{ bcvError }}
-              </p>
-            }
-          } @else if (bcvError) {
-            <div
-              class="p-3.5 bg-card border border-destructive/40 rounded-xl text-xs text-destructive"
-            >
-              {{ bcvError }}
-            </div>
-          }
-        }
-
-        <!-- Ingreso mensual -->
-        <div>
-          <label
-            for="monthly-income"
-            class="block text-xs font-bold uppercase tracking-wider text-muted-foreground mb-2"
-          >
-            Ingreso Mensual Estimado
-          </label>
-          <div class="relative">
-            <span
-              class="absolute left-4 top-1/2 -translate-y-1/2 text-muted-foreground font-mono text-sm pointer-events-none"
-            >
-              {{ currency === 'USD' ? '$' : 'Bs.' }}
-            </span>
-            <input
-              id="monthly-income"
-              type="number"
-              step="0.01"
-              name="income"
-              [(ngModel)]="income"
-              placeholder="0.00"
-              class="w-full pl-12 pr-4 py-3 bg-card border border-border rounded-xl font-mono text-foreground focus:outline-none focus:ring-2 focus:ring-ring focus:border-transparent transition-all"
-              required
-            />
-          </div>
-
-          <!-- Equivalente referencial en USD (solo BS con tasa disponible) -->
-          @if (
-            currency === 'BS' &&
-            bcvVesPerUsd != null &&
-            incomeUsdEquivalent != null &&
-            incomeAmount > 0
-          ) {
-            <div
-              class="mt-3 p-4 rounded-xl border border-dashed border-accent/40 bg-accent/5 flex flex-col gap-1"
-            >
-              <span
-                class="text-[10px] font-bold uppercase tracking-widest text-accent/80"
-              >
-                Equivalente Referencial
-              </span>
-              <div class="flex items-baseline gap-1.5">
-                <span
-                  class="text-2xl font-black tracking-tight text-foreground"
-                >
-                  ≈ ${{ incomeUsdEquivalent | number: '1.2-2' }}
-                </span>
-                <span class="text-xs font-bold text-muted-foreground">USD</span>
-              </div>
-              <p class="text-[11px] text-muted-foreground/90 mt-0.5">
-                A tasa {{ bcvVesPerUsd | number: '1.2-4' }} BsD/USD del
-                {{ bcvRateDisplayDate }}. El resumen actualizará este margen con
-                la tasa vigente cada día.
-              </p>
-            </div>
+      @if (!stateReady || redirectingAway) {
+        <div
+          class="py-10 text-center text-sm text-muted-foreground"
+          role="status"
+          aria-live="polite"
+        >
+          @if (redirectingAway) {
+            Redirigiendo…
+          } @else {
+            Cargando tu configuración…
           }
         </div>
-
-        @if (hasSurplusPrompt) {
-          <fieldset class="border border-border rounded-xl p-4 space-y-3">
+      } @else {
+        <form (ngSubmit)="handleSubmit()" class="space-y-6">
+          <!-- Selector de moneda -->
+          <fieldset class="border-0 p-0 m-0 min-w-0">
             <legend
-              class="text-xs font-bold uppercase tracking-wider text-muted-foreground px-1"
+              class="float-none block w-full px-0 text-xs font-bold uppercase tracking-wider text-muted-foreground mb-3"
             >
-              Saldo sobrante
+              Tipo de Moneda Principal
             </legend>
-            <p class="text-sm text-muted-foreground">
-              ¿Deseas sumar
-              <strong>${{ surplusUsd | number: '1.2-2' }}</strong> a tu
-              presupuesto del mes entrante?
-            </p>
-            <div class="grid grid-cols-2 gap-3">
+            <div
+              class="grid grid-cols-2 gap-3 p-1 bg-muted rounded-xl border border-border"
+            >
               <button
                 type="button"
-                (click)="setApplySurplus(true)"
+                (click)="selectCurrency('USD')"
                 [ngClass]="{
-                  'bg-primary text-primary-foreground border-primary':
-                    applySurplus === true,
-                  'bg-card text-muted-foreground border-border':
-                    applySurplus !== true,
+                  'bg-card text-foreground shadow-sm border border-border':
+                    currency === 'USD',
+                  'text-muted-foreground hover:text-foreground':
+                    currency !== 'USD',
                 }"
-                class="py-2.5 rounded-lg border text-sm font-semibold transition-all"
+                class="py-2.5 text-sm font-bold rounded-lg transition-all duration-200"
               >
-                Sí, sumarlo
+                USD ($)
               </button>
               <button
                 type="button"
-                (click)="setApplySurplus(false)"
+                (click)="selectCurrency('BS')"
                 [ngClass]="{
-                  'bg-primary text-primary-foreground border-primary':
-                    applySurplus === false,
-                  'bg-card text-muted-foreground border-border':
-                    applySurplus !== false,
+                  'bg-primary text-primary-foreground shadow-md':
+                    currency === 'BS',
+                  'text-muted-foreground hover:text-foreground':
+                    currency !== 'BS',
                 }"
-                class="py-2.5 rounded-lg border text-sm font-semibold transition-all"
+                class="py-2.5 text-sm font-bold rounded-lg transition-all duration-200"
               >
-                No, gracias
+                BS (Bs.)
               </button>
             </div>
           </fieldset>
-        }
 
-        <!-- FEAT-001: Configuración de ciclo presupuestario -->
-        <div class="space-y-3">
-          <label
-            for="cutoff-day"
-            class="block text-xs font-bold uppercase tracking-wider text-muted-foreground"
-          >
-            Fecha de corte (cobro)
-          </label>
-
-          <div class="p-3 bg-muted/40 rounded-xl border border-border">
-            <p class="text-xs text-muted-foreground mb-3">
-              Elige el día del mes cuando cobras/recibes ingresos. Tu periodo de
-              control empezará el día siguiente.
-            </p>
-
-            <div class="flex items-center gap-3">
-              <select
-                id="cutoff-day"
-                [(ngModel)]="cutoffDay"
-                name="cutoffDay"
-                class="px-3 py-2 bg-card border border-border rounded-lg text-sm text-foreground focus:outline-none focus:ring-2 focus:ring-ring"
+          <!-- Nota sobre el anclaje en Bs — solo cuando aplica -->
+          @if (currency === 'BS') {
+            <div
+              class="p-4 bg-muted/60 rounded-xl border border-border/60 text-xs text-muted-foreground leading-relaxed"
+            >
+              <span class="font-bold text-foreground">Nota de conversión:</span>
+              Los gastos se anclan en
+              <span class="font-semibold text-foreground"
+                >Bolívares (BsD.)</span
               >
-                @for (day of cutoffDayOptions; track day) {
-                  <option [ngValue]="day">Día {{ day }}</option>
-                }
-              </select>
+              como valor nominal fijo. El equivalente en USD fluctúa
+              automáticamente con la tasa oficial, reflejando los cambios reales
+              en tu poder adquisitivo.
+            </div>
+          }
 
-              <div class="text-xs text-muted-foreground space-y-1">
-                @if (cutoffDay === 1) {
-                  <p>Periodo: del 2 al 1 del mes siguiente (modo calendario)</p>
-                } @else {
-                  <p>
-                    Cobras el día {{ cutoffDay }}: el periodo cierra ese día (o
-                    el último día del mes si el mes es más corto).
-                  </p>
-                  @if (cutoffDiffersFromEffectiveThisMonth) {
-                    <p class="text-foreground/80">
-                      El día de corte efectivo este mes es
-                      {{ effectiveCutoffThisMonth }}.
-                    </p>
+          <!-- Tasa BCV del día -->
+          @if (currency === 'BS') {
+            @if (bcvLoading) {
+              <div
+                class="flex items-center justify-between p-3.5 bg-card border border-border rounded-xl animate-pulse"
+              >
+                <div class="flex items-center gap-2">
+                  <span
+                    class="h-2 w-2 rounded-full bg-muted-foreground/40"
+                  ></span>
+                  <span class="text-xs font-mono text-muted-foreground"
+                    >Consultando tasa BCV…</span
+                  >
+                </div>
+                <span class="text-sm font-bold font-mono text-muted-foreground"
+                  >— Bs / USD</span
+                >
+              </div>
+            } @else if (bcvVesPerUsd != null) {
+              <div
+                class="flex items-center justify-between p-3.5 bg-card border border-border rounded-xl"
+              >
+                <div class="flex items-center gap-2">
+                  <span class="relative flex h-2 w-2 shrink-0">
+                    @if (bcvStale) {
+                      <span
+                        class="relative inline-flex rounded-full h-2 w-2 bg-secondary"
+                      ></span>
+                    } @else {
+                      <span
+                        class="animate-ping absolute inline-flex h-full w-full rounded-full bg-accent opacity-75"
+                      ></span>
+                      <span
+                        class="relative inline-flex rounded-full h-2 w-2 bg-accent"
+                      ></span>
+                    }
+                  </span>
+                  <span class="text-xs font-mono text-muted-foreground">
+                    Tasa BCV · {{ bcvRateDisplayDate }}
+                    @if (bcvStale) {
+                      <span class="text-secondary"> (respaldada)</span>
+                    }
+                  </span>
+                </div>
+                <span
+                  class="text-sm font-bold font-mono text-foreground tabular-nums"
+                >
+                  {{ bcvVesPerUsd | number: '1.2-4' }} Bs / USD
+                </span>
+              </div>
+              @if (bcvError && bcvStale) {
+                <p
+                  class="mt-2 text-xs text-muted-foreground border border-border/70 rounded-lg px-3 py-2 bg-muted/40"
+                >
+                  {{ bcvError }}
+                </p>
+              }
+            } @else if (bcvError) {
+              <div
+                class="p-3.5 bg-card border border-destructive/40 rounded-xl text-xs text-destructive"
+              >
+                {{ bcvError }}
+              </div>
+            }
+          }
+
+          <!-- Ingreso mensual -->
+          <div>
+            <label
+              for="monthly-income"
+              class="block text-xs font-bold uppercase tracking-wider text-muted-foreground mb-2"
+            >
+              Ingreso Mensual Estimado
+            </label>
+            <div class="relative">
+              <span
+                class="absolute left-4 top-1/2 -translate-y-1/2 text-muted-foreground font-mono text-sm pointer-events-none"
+              >
+                {{ currency === 'USD' ? '$' : 'Bs.' }}
+              </span>
+              <input
+                id="monthly-income"
+                type="number"
+                step="0.01"
+                name="income"
+                [(ngModel)]="income"
+                placeholder="0.00"
+                class="w-full pl-12 pr-4 py-3 bg-card border border-border rounded-xl font-mono text-foreground focus:outline-none focus:ring-2 focus:ring-ring focus:border-transparent transition-all"
+                required
+              />
+            </div>
+
+            <!-- Equivalente referencial en USD (solo BS con tasa disponible) -->
+            @if (
+              currency === 'BS' &&
+              bcvVesPerUsd != null &&
+              incomeUsdEquivalent != null &&
+              incomeAmount > 0
+            ) {
+              <div
+                class="mt-3 p-4 rounded-xl border border-dashed border-accent/40 bg-accent/5 flex flex-col gap-1"
+              >
+                <span
+                  class="text-[10px] font-bold uppercase tracking-widest text-accent/80"
+                >
+                  Equivalente Referencial
+                </span>
+                <div class="flex items-baseline gap-1.5">
+                  <span
+                    class="text-2xl font-black tracking-tight text-foreground"
+                  >
+                    ≈ ${{ incomeUsdEquivalent | number: '1.2-2' }}
+                  </span>
+                  <span class="text-xs font-bold text-muted-foreground"
+                    >USD</span
+                  >
+                </div>
+                <p class="text-[11px] text-muted-foreground/90 mt-0.5">
+                  A tasa {{ bcvVesPerUsd | number: '1.2-4' }} BsD/USD del
+                  {{ bcvRateDisplayDate }}. El resumen actualizará este margen
+                  con la tasa vigente cada día.
+                </p>
+              </div>
+            }
+          </div>
+
+          @if (hasSurplusPrompt) {
+            <fieldset class="border border-border rounded-xl p-4 space-y-3">
+              <legend
+                class="text-xs font-bold uppercase tracking-wider text-muted-foreground px-1"
+              >
+                Saldo sobrante
+              </legend>
+              <p class="text-sm text-muted-foreground">
+                ¿Deseas sumar
+                <strong>${{ surplusUsd | number: '1.2-2' }}</strong> a tu
+                presupuesto del mes entrante?
+              </p>
+              <div class="grid grid-cols-2 gap-3">
+                <button
+                  type="button"
+                  (click)="setApplySurplus(true)"
+                  [ngClass]="{
+                    'bg-primary text-primary-foreground border-primary':
+                      applySurplus === true,
+                    'bg-card text-muted-foreground border-border':
+                      applySurplus !== true,
+                  }"
+                  class="py-2.5 rounded-lg border text-sm font-semibold transition-all"
+                >
+                  Sí, sumarlo
+                </button>
+                <button
+                  type="button"
+                  (click)="setApplySurplus(false)"
+                  [ngClass]="{
+                    'bg-primary text-primary-foreground border-primary':
+                      applySurplus === false,
+                    'bg-card text-muted-foreground border-border':
+                      applySurplus !== false,
+                  }"
+                  class="py-2.5 rounded-lg border text-sm font-semibold transition-all"
+                >
+                  No, gracias
+                </button>
+              </div>
+            </fieldset>
+          }
+
+          <!-- FEAT-001: Configuración de ciclo presupuestario -->
+          <div class="space-y-3">
+            <label
+              for="cutoff-day"
+              class="block text-xs font-bold uppercase tracking-wider text-muted-foreground"
+            >
+              Fecha de corte (cobro)
+            </label>
+
+            <div class="p-3 bg-muted/40 rounded-xl border border-border">
+              <p class="text-xs text-muted-foreground mb-3">
+                Elige el día del mes cuando cobras/recibes ingresos. Tu periodo
+                de control empezará el día siguiente.
+              </p>
+
+              <div class="flex items-center gap-3">
+                <select
+                  id="cutoff-day"
+                  [(ngModel)]="cutoffDay"
+                  name="cutoffDay"
+                  class="px-3 py-2 bg-card border border-border rounded-lg text-sm text-foreground focus:outline-none focus:ring-2 focus:ring-ring"
+                >
+                  @for (day of cutoffDayOptions; track day) {
+                    <option [ngValue]="day">Día {{ day }}</option>
                   }
-                }
+                </select>
+
+                <div class="text-xs text-muted-foreground space-y-1">
+                  @if (cutoffDay === 1) {
+                    <p>
+                      Periodo: del 2 al 1 del mes siguiente (modo calendario)
+                    </p>
+                  } @else {
+                    <p>
+                      Cobras el día {{ cutoffDay }}: el periodo cierra ese día
+                      (o el último día del mes si el mes es más corto).
+                    </p>
+                    @if (cutoffDiffersFromEffectiveThisMonth) {
+                      <p class="text-foreground/80">
+                        El día de corte efectivo este mes es
+                        {{ effectiveCutoffThisMonth }}.
+                      </p>
+                    }
+                  }
+                </div>
               </div>
             </div>
           </div>
-        </div>
 
-        <!-- Categorías de gastos (setup y renovación / ingreso desde gastos) -->
-        <div class="space-y-3">
-          @if (preferencesOnly) {
-            <p class="text-xs text-muted-foreground">
-              Puedes agregar o quitar categorías; al guardar se actualizan para
-              tus próximos gastos.
-            </p>
-          }
-          <label
-            for="category-input"
-            class="block text-xs font-bold uppercase tracking-wider text-muted-foreground"
-          >
+          <!-- Categorías de gastos (setup y renovación / ingreso desde gastos) -->
+          <div class="space-y-3">
             @if (preferencesOnly) {
-              Categorías activas
-            } @else {
-              Categorías de gastos
+              <p class="text-xs text-muted-foreground">
+                Puedes agregar o quitar categorías; al guardar se actualizan
+                para tus próximos gastos.
+              </p>
             }
-          </label>
-
-          @if (categories.length > 0) {
-            <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
-              @for (cat of categories; track cat) {
-                <div
-                  class="flex items-center justify-between px-3 py-2 bg-muted/50 border border-border rounded-lg group hover:border-secondary/40 transition-colors min-h-11"
-                >
-                  <span
-                    class="text-sm font-medium text-foreground truncate pr-2"
-                    >{{ cat }}</span
-                  >
-                  <button
-                    type="button"
-                    (click)="handleRemoveCategory(cat)"
-                    [attr.aria-label]="'Eliminar categoría ' + cat"
-                    class="text-muted-foreground hover:text-destructive p-2 -m-1 rounded transition-colors shrink-0"
-                  >
-                    <svg
-                      xmlns="http://www.w3.org/2000/svg"
-                      width="14"
-                      height="14"
-                      viewBox="0 0 24 24"
-                      fill="none"
-                      stroke="currentColor"
-                      stroke-width="2.5"
-                      aria-hidden="true"
-                    >
-                      <path d="M18 6 6 18" />
-                      <path d="m6 6 12 12" />
-                    </svg>
-                  </button>
-                </div>
-              }
-            </div>
-          }
-
-          <div class="flex flex-col sm:flex-row gap-2">
-            <input
-              id="category-input"
-              type="text"
-              name="categoryInput"
-              [(ngModel)]="categoryInput"
-              (keydown)="onCategoryKeydown($event)"
-              placeholder="Nombre de la categoría"
-              class="flex-1 min-h-11 px-4 py-2 bg-card border border-border rounded-xl text-sm text-foreground focus:outline-none focus:ring-2 focus:ring-ring transition-all"
-            />
-            <button
-              type="button"
-              (click)="handleAddCategory()"
-              class="min-h-11 px-4 py-2.5 bg-secondary text-secondary-foreground rounded-xl text-sm font-bold hover:opacity-90 transition-opacity whitespace-nowrap"
+            <label
+              for="category-input"
+              class="block text-xs font-bold uppercase tracking-wider text-muted-foreground"
             >
-              Nueva categoría
-            </button>
+              @if (preferencesOnly) {
+                Categorías activas
+              } @else {
+                Categorías de gastos
+              }
+            </label>
+
+            @if (categories.length > 0) {
+              <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                @for (cat of categories; track cat) {
+                  <div
+                    class="flex items-center justify-between px-3 py-2 bg-muted/50 border border-border rounded-lg group hover:border-secondary/40 transition-colors min-h-11"
+                  >
+                    <span
+                      class="text-sm font-medium text-foreground truncate pr-2"
+                      >{{ cat }}</span
+                    >
+                    <button
+                      type="button"
+                      (click)="handleRemoveCategory(cat)"
+                      [attr.aria-label]="'Eliminar categoría ' + cat"
+                      class="text-muted-foreground hover:text-destructive p-2 -m-1 rounded transition-colors shrink-0"
+                    >
+                      <svg
+                        xmlns="http://www.w3.org/2000/svg"
+                        width="14"
+                        height="14"
+                        viewBox="0 0 24 24"
+                        fill="none"
+                        stroke="currentColor"
+                        stroke-width="2.5"
+                        aria-hidden="true"
+                      >
+                        <path d="M18 6 6 18" />
+                        <path d="m6 6 12 12" />
+                      </svg>
+                    </button>
+                  </div>
+                }
+              </div>
+            }
+
+            <div class="flex flex-col sm:flex-row gap-2">
+              <input
+                id="category-input"
+                type="text"
+                name="categoryInput"
+                [(ngModel)]="categoryInput"
+                (keydown)="onCategoryKeydown($event)"
+                placeholder="Nombre de la categoría"
+                class="flex-1 min-h-11 px-4 py-2 bg-card border border-border rounded-xl text-sm text-foreground focus:outline-none focus:ring-2 focus:ring-ring transition-all"
+              />
+              <button
+                type="button"
+                (click)="handleAddCategory()"
+                class="min-h-11 px-4 py-2.5 bg-secondary text-secondary-foreground rounded-xl text-sm font-bold hover:opacity-90 transition-opacity whitespace-nowrap"
+              >
+                Nueva categoría
+              </button>
+            </div>
+            @if (categoryDraftError) {
+              <p class="text-xs text-destructive" role="alert">
+                {{ categoryDraftError }}
+              </p>
+            }
           </div>
-          @if (categoryDraftError) {
-            <p class="text-xs text-destructive" role="alert">
-              {{ categoryDraftError }}
+
+          <!-- CTA principal -->
+          @if (loadError) {
+            <p
+              class="rounded-xl border border-destructive/40 bg-destructive/5 px-4 py-3 text-sm text-destructive"
+              role="alert"
+            >
+              {{ loadError }}
             </p>
           }
-        </div>
-
-        <!-- CTA principal -->
-        @if (loadError) {
-          <p
-            class="rounded-xl border border-destructive/40 bg-destructive/5 px-4 py-3 text-sm text-destructive"
-            role="alert"
-          >
-            {{ loadError }}
-          </p>
-        }
-        @if (saveError) {
-          <p
-            class="rounded-xl border border-destructive/40 bg-destructive/5 px-4 py-3 text-sm text-destructive"
-            role="alert"
-          >
-            {{ saveError }}
-          </p>
-        }
-        <button
-          type="submit"
-          [disabled]="saving"
-          class="w-full mt-2 py-3.5 bg-primary text-primary-foreground font-bold rounded-xl shadow-lg shadow-primary/20 hover:opacity-95 active:scale-[0.99] transition-all tracking-wide disabled:opacity-60 disabled:cursor-not-allowed"
-        >
-          @if (saving) {
-            Guardando…
-          } @else {
-            {{
-              preferencesOnly
-                ? fromExpenses
-                  ? 'Guardar cambios'
-                  : 'Guardar ingreso del mes'
-                : 'Guardar y Continuar'
-            }}
+          @if (saveError) {
+            <p
+              class="rounded-xl border border-destructive/40 bg-destructive/5 px-4 py-3 text-sm text-destructive"
+              role="alert"
+            >
+              {{ saveError }}
+            </p>
           }
-        </button>
-      </form>
+          <button
+            type="submit"
+            [disabled]="saving"
+            class="w-full mt-2 py-3.5 bg-primary text-primary-foreground font-bold rounded-xl shadow-lg shadow-primary/20 hover:opacity-95 active:scale-[0.99] transition-all tracking-wide disabled:opacity-60 disabled:cursor-not-allowed"
+          >
+            @if (saving) {
+              Guardando…
+            } @else {
+              {{
+                preferencesOnly
+                  ? fromExpenses
+                    ? 'Guardar cambios'
+                    : 'Guardar ingreso del mes'
+                  : 'Guardar y Continuar'
+              }}
+            }
+          </button>
+        </form>
+      }
     </div>
   </div>
 </div>

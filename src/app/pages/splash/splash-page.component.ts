@@ -98,7 +98,13 @@ export class SplashPageComponent implements OnInit {
 
   private restoreSessionFromServer(): void {
     this.auth.restoreActiveSession().subscribe({
-      next: () => this.continueAsAuthenticatedUser(),
+      next: (active) => {
+        if (active) {
+          this.continueAsAuthenticatedUser();
+          return;
+        }
+        this.redirectToLogin();
+      },
       error: () => this.redirectToLogin(),
     });
   }

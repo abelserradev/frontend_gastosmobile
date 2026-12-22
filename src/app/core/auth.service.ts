@@ -1,4 +1,4 @@
-import { HttpClient } from '@angular/common/http';
+import { HttpClient, HttpErrorResponse } from '@angular/common/http';
 import { Injectable, inject, signal } from '@angular/core';
 import { Capacitor } from '@capacitor/core';
 import { Observable, catchError, map, of, tap, throwError } from 'rxjs';
@@ -61,14 +61,23 @@ export class AuthService {
 
   /**
    * Si la cookie HttpOnly sigue válida, recupera el usuario (p. ej. localStorage borrado).
-   * Falla el observable si no hay sesión remota (el suscriptor usa error → login).
+   * 401 sin sesión es esperado: completa en false sin error (evita console ERROR).
    */
-  restoreActiveSession(): Observable<void> {
+  restoreActiveSession(): Observable<boolean> {
     return this.http
       .get<AuthSessionResponse>(`${environment.apiUrl}/auth/me`)
       .pipe(
         tap((res) => this.persistUser(res.user)),
-        map(() => undefined),
+        map(() => true),
+        catchError((err: unknown) => {
+          if (
+            err instanceof HttpErrorResponse &&
+            (err.status === 401 || err.status === 403)
+          ) {
+            return of(false);
+          }
+          return throwError(() => err);
+        }),
       );
   }
 

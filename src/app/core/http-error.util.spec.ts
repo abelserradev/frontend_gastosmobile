@@ -28,4 +28,26 @@ describe('formatApiHttpError', () => {
     });
     expect(formatApiHttpError(err)).toBe('Credenciales inválidas');
   });
+
+  it('should map 429 to a Spanish wait/retry message', () => {
+    const err = new HttpErrorResponse({
+      status: 429,
+      statusText: 'OK',
+      url: 'https://api-gastos.buildforge.work/api/auth/forgot-password',
+    });
+    const msg = formatApiHttpError(err);
+    expect(msg).toContain('Demasiados intentos');
+    expect(msg).not.toMatch(/Http failure/i);
+  });
+
+  it('should map 404 without dumping Angular HttpErrorResponse text', () => {
+    const err = new HttpErrorResponse({
+      status: 404,
+      statusText: 'Not Found',
+      url: 'https://api-gastos.buildforge.work/api/me/comparisons',
+    });
+    const msg = formatApiHttpError(err);
+    expect(msg).toContain('no está disponible');
+    expect(msg).not.toMatch(/Http failure/i);
+  });
 });

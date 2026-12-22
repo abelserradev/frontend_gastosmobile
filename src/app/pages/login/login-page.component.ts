@@ -71,7 +71,12 @@ export class LoginPageComponent implements OnInit {
     }
 
     this.auth.restoreActiveSession().subscribe({
-      next: () => this.navigateByOnBoardingState(),
+      next: (active) => {
+        if (active) {
+          this.navigateByOnBoardingState();
+        }
+      },
+      error: () => undefined,
     });
   }
 
@@ -253,14 +258,6 @@ export class LoginPageComponent implements OnInit {
         globalThis.alert(formatApiHttpError(err));
       },
     });
-  }
-
-  showSocialSoon(provider: 'google' | 'github'): void {
-    const msg =
-      provider === 'google'
-        ? 'Inicio de sesión con Google: pendiente de integración OAuth.'
-        : 'Inicio de sesión con GitHub: pendiente de integración OAuth.';
-    globalThis.alert(msg);
   }
 
   handleGoogleLogin(): void {

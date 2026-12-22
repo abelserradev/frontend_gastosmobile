@@ -14,6 +14,7 @@ const AUTH_PUBLIC_SUBSTRINGS = [
   '/auth/login',
   '/auth/register',
   '/auth/firebase',
+  '/auth/forgot-password',
 ] as const;
 
 function isPublicAuthUrl(url: string): boolean {

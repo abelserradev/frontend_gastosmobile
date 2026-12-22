@@ -2,7 +2,7 @@
 export const LEGAL_HOLDER_NAME = 'BuildForge';
 
 /** Crédito de desarrollo (producto Spend$ave). */
-export const LEGAL_DEVELOPER_ATTRIBUTION = 'Developed by iracuza';
+export const LEGAL_DEVELOPER_ATTRIBUTION = 'Desarrollado por iracuza';
 
 /** Contacto legal y privacidad; ajustar si usas otro buzón en buildforge.work. */
 export const LEGAL_CONTACT_EMAIL = 'contact@buildforge.work';

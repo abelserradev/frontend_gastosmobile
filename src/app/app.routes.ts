@@ -3,6 +3,7 @@ import {
   requiresPasswordGuard,
   setupPasswordFlowGuard,
 } from './core/auth-flow.guards';
+import { paymentComparisonEnabledGuard } from './core/payment-comparison.guard';
 import { AppAndroidPageComponent } from './pages/app-android/app-android-page.component';
 import { ExpensesPageComponent } from './pages/expenses/expenses-page.component';
 import { InitialFormComponent } from './pages/initial-form/initial-form.component';
@@ -56,12 +57,12 @@ export const routes: Routes = [
   {
     path: 'comparar/:id',
     component: PaymentComparisonPageComponent,
-    canActivate: [requiresPasswordGuard],
+    canActivate: [requiresPasswordGuard, paymentComparisonEnabledGuard],
   },
   {
     path: 'comparar',
     component: PaymentComparisonPageComponent,
-    canActivate: [requiresPasswordGuard],
+    canActivate: [requiresPasswordGuard, paymentComparisonEnabledGuard],
   },
   {
     path: 'historial/:ym',

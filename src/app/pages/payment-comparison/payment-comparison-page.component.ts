@@ -191,6 +191,12 @@ export class PaymentComparisonPageComponent implements OnInit {
           );
           return;
         }
+        if (err instanceof HttpErrorResponse && err.status === 404) {
+          this.banner.set(
+            'La comparación de pago no está disponible en este momento.',
+          );
+          return;
+        }
         globalThis.alert(formatApiHttpError(err));
       },
     });

@@ -51,6 +51,9 @@ export class InitialFormComponent implements OnInit {
   loadError: string | null = null;
   saveError: string | null = null;
   saving = false;
+  /** Evita flash del formulario vacío (0.00) mientras llega /me/state. */
+  stateReady = false;
+  redirectingAway = false;
   categories: string[] = [
     'Comida',
     'Mantenimiento Vehicular',
@@ -99,6 +102,7 @@ export class InitialFormComponent implements OnInit {
       next: (s) => {
         this.loadError = null;
         if (!needsSetupScreen(s) && !this.fromExpenses) {
+          this.redirectingAway = true;
           void this.router.navigate([routePathForMeState(s)]);
           return;
         }
@@ -143,11 +147,13 @@ export class InitialFormComponent implements OnInit {
             s.categories.map((c) => ({ id: c.id, name: c.name })),
           );
         }
+        this.stateReady = true;
       },
       error: (err: unknown) => {
         this.loadError =
-          'No se pudo cargar tu configuración. Verifica que el backend esté activo en http://localhost:3088 y vuelve a intentar.';
+          'No se pudo cargar tu configuración. Verifica que el backend esté activo y vuelve a intentar.';
         this.loadError += ` (${formatApiHttpError(err)})`;
+        this.stateReady = true;
       },
     });
   }

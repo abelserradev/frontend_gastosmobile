@@ -32,7 +32,7 @@ function buildLegalDocuments(): Record<LegalDocumentSlug, LegalDocumentMeta> {
         {
           heading: '1. Responsable',
           paragraphs: [
-            `${responsable} (marca personal) es responsable del tratamiento de los datos personales asociados a la aplicación Spend$ave (web y Android). El software está ${LEGAL_DEVELOPER_ATTRIBUTION}.`,
+            `${responsable} (marca personal) es responsable del tratamiento de los datos personales asociados a la aplicación Spend$ave (web y Android).`,
             contactLine(),
           ],
         },
@@ -73,7 +73,7 @@ function buildLegalDocuments(): Record<LegalDocumentSlug, LegalDocumentMeta> {
         {
           heading: '6. Tus derechos',
           paragraphs: [
-            'Puedes solicitar acceso, rectificación, supresión, limitación u oposición escribiendo al correo de contacto. Responderemos en un plazo razonable.',
+            'Puedes solicitar acceso, rectificación, supresión, limitación u oposición. Responderemos en un plazo razonable.',
             'Si usas login con Google, también puedes revocar permisos desde tu cuenta Google; ello puede impedir el acceso a Spend$ave hasta que vuelvas a autorizar.',
           ],
         },

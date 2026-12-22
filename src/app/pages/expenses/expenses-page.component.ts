@@ -13,7 +13,7 @@ import {
   viewChild,
 } from '@angular/core';
 import { FormsModule } from '@angular/forms';
-import { Router, RouterLink } from '@angular/router';
+import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { ChartData, ChartOptions } from 'chart.js';
 import { AppContextService } from '../../core/app-context.service';
 import { navigateFromExpensesMenu } from '../../core/app-navigation.util';
@@ -137,7 +137,10 @@ export class ExpensesPageComponent implements OnInit, OnDestroy {
   private readonly meApi = inject(MeApiService);
   readonly auth = inject(AuthService);
   private readonly router = inject(Router);
+  private readonly route = inject(ActivatedRoute);
   private readonly injector = inject(Injector);
+  /** Aviso puntual (p. ej. comparar pago no disponible). */
+  readonly featureNotice = signal<string | null>(null);
 
   /** Miniaturas OCR en hover; se liberan al destruir la vista. */
   private readonly receiptBlobCache = new Map<string, string>();
@@ -392,6 +395,20 @@ export class ExpensesPageComponent implements OnInit, OnDestroy {
     if (!this.auth.hasSession()) {
       void this.router.navigate(['/login']);
       return;
+    }
+    if (
+      this.route.snapshot.queryParamMap.get('feature') ===
+      'comparar-no-disponible'
+    ) {
+      this.featureNotice.set(
+        'La comparación de pago no está disponible en este momento.',
+      );
+      void this.router.navigate([], {
+        relativeTo: this.route,
+        queryParams: { feature: null },
+        queryParamsHandling: 'merge',
+        replaceUrl: true,
+      });
     }
     this.loadOfficialBcvQuote();
     getStateWithAutoRollover(this.meApi).subscribe({

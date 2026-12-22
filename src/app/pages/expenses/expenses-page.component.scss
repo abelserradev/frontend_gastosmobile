@@ -64,11 +64,19 @@
 
 .bcv-ticker {
   overflow: hidden;
+  /* Gradiente más suave: menos recorte visible en pantallas estrechas */
   mask-image: linear-gradient(
     90deg,
     transparent,
-    black 8%,
-    black 92%,
+    black 3%,
+    black 97%,
+    transparent
+  );
+  -webkit-mask-image: linear-gradient(
+    90deg,
+    transparent,
+    black 3%,
+    black 97%,
     transparent
   );
 }
@@ -95,6 +103,13 @@
   inset: 0 auto 0 0;
   z-index: 40;
   width: min(17rem, 86vw);
+  height: 100vh;
+  height: 100dvh;
+  max-height: 100vh;
+  max-height: 100dvh;
+  overflow-x: hidden;
+  overflow-y: auto;
+  overscroll-behavior: contain;
   transform: translateX(-105%);
   transition: transform 0.28s ease;
 }
@@ -213,6 +228,11 @@
     /* Centrado en el área útil igual que .expenses-column-inner */
     left: calc(15rem + (100vw - 15rem) / 2);
     width: min(52rem, calc(100vw - 15rem - 3rem));
+  }
+
+  /* 7rem extra: el FAB de ayuda (1.25 + 3.25) queda fuera de la barra hasta ~1232 px. */
+  @media (min-width: 1024px) and (max-width: 1231px) {
+    width: min(52rem, calc(100vw - 15rem - 3rem - 7rem));
   }
 }
 
