@@ -1,3 +1,4 @@
+import { HttpErrorResponse } from '@angular/common/http';
 import { convertToParamMap, provideRouter, Router } from '@angular/router';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { ActivatedRoute } from '@angular/router';
@@ -69,14 +70,26 @@ describe('InitialFormComponent', () => {
   async function mount(opts: {
     query?: Record<string, string>;
     state?: MeState;
-    bcv?: { vesPerUsd: number; fail?: boolean };
+    session?: boolean;
+    loadFail?: boolean;
+    bcv?: {
+      vesPerUsd: number;
+      fail?: boolean;
+      stale?: boolean;
+      fromLocalCache?: boolean;
+    };
   }): Promise<void> {
+    TestBed.resetTestingModule();
     navigate = jasmine.createSpy('navigate').and.resolveTo(true);
     const rate = opts.bcv?.vesPerUsd ?? 40;
     meApi = {
       getState: jasmine
         .createSpy('getState')
-        .and.returnValue(of(opts.state ?? meState())),
+        .and.returnValue(
+          opts.loadFail
+            ? throwError(() => new Error('offline'))
+            : of(opts.state ?? meState()),
+        ),
       rolloverMonth: jasmine
         .createSpy('rolloverMonth')
         .and.returnValue(of(usdPreferences(1500))),
@@ -95,8 +108,8 @@ describe('InitialFormComponent', () => {
                 date: '2026-12-27',
                 vesPerUsd: rate,
                 rateDate: '2026-12-27',
-                stale: false,
-                fromLocalCache: false,
+                stale: opts.bcv?.stale ?? false,
+                fromLocalCache: opts.bcv?.fromLocalCache ?? false,
               }),
         ),
     };
@@ -112,7 +125,13 @@ describe('InitialFormComponent', () => {
             snapshot: { queryParamMap: convertToParamMap(opts.query ?? {}) },
           },
         },
-        { provide: AuthService, useValue: { hasSession: () => true } },
+        {
+          provide: AuthService,
+          useValue: {
+            hasSession: () => opts.session ?? true,
+            clearClientSession: jasmine.createSpy('clearClientSession'),
+          },
+        },
         { provide: MeApiService, useValue: meApi },
       ],
     }).compileComponents();
@@ -306,5 +325,399 @@ describe('InitialFormComponent', () => {
     expect(body.defaultCurrency).toBe('BS');
     expect(body.monthlyIncome).toBe(400);
     expect(body.monthlyIncomeBs).toBe(8000);
+  });
+
+  it('sin sesión manda a login y no carga preferencias', async () => {
+    await mount({ session: false });
+
+    expect(navigate).toHaveBeenCalledWith(['/login']);
+    expect(meApi.getState).not.toHaveBeenCalled();
+  });
+
+  it('si /me falla deja el error de carga en español', async () => {
+    await mount({ loadFail: true });
+
+    expect(fixture.componentInstance.loadError).toContain(
+      'No se pudo cargar tu configuración',
+    );
+  });
+
+  it('cubre alta, duplicado y baja de categorías', async () => {
+    await mount({
+      state: meState({ preferences: null, needsMonthlyIncomeSetup: true }),
+    });
+    const form = fixture.componentInstance;
+
+    form.categoryInput = '   ';
+    form.handleAddCategory();
+    expect(form.categoryDraftError).toContain('Escribe un nombre');
+
+    form.categoryInput = 'comida';
+    form.handleAddCategory();
+    expect(form.categoryDraftError).toContain('ya está en la lista');
+
+    form.categoryInput = 'Mascotas';
+    form.onCategoryKeydown(new KeyboardEvent('keydown', { key: 'Enter' }));
+    expect(form.categories).toContain('Mascotas');
+    form.handleRemoveCategory('Mascotas');
+    expect(form.categories).not.toContain('Mascotas');
+    form.onCategoryKeydown(new KeyboardEvent('keydown', { key: 'Tab' }));
+  });
+
+  it('al pasar a parte y parte conserva el monto ya escrito', async () => {
+    await mount({
+      state: meState({ preferences: null, needsMonthlyIncomeSetup: true }),
+    });
+    const form = fixture.componentInstance;
+    form.income = '250';
+    form.selectIncomeMode('MIXED');
+    expect(form.incomeUsd).toBe('250');
+
+    form.selectIncomeMode('BS');
+    form.income = '9000';
+    form.selectIncomeMode('MIXED');
+    expect(form.incomeBs).toBe('9000');
+
+    form.selectIncomeMode('USD');
+    expect(form.currency).toBe('USD');
+    expect(form.bcvError).toBeNull();
+  });
+
+  it('recarga ingreso en BS con nominal y el equivalente en USD', async () => {
+    await mount({
+      state: meState({
+        preferences: {
+          ...usdPreferences(200),
+          defaultCurrency: 'BS',
+          incomeMode: 'BS',
+          incomeFixedBs: 8000,
+          monthlyIncome: 200,
+        },
+      }),
+      bcv: { vesPerUsd: 40 },
+    });
+    const form = fixture.componentInstance;
+    expect(form.income).toBe('8000');
+    expect(form.incomeUsdEquivalent).toBe(200);
+    expect(form.effectiveCutoffThisMonth).toBeGreaterThan(0);
+    expect(typeof form.cutoffDiffersFromEffectiveThisMonth).toBe('boolean');
+  });
+
+  it('un cliente viejo en BS reconstruye el nominal con la tasa de hoy', async () => {
+    await mount({
+      state: meState({
+        preferences: {
+          ...usdPreferences(200),
+          defaultCurrency: 'BS',
+          incomeMode: undefined,
+          incomeFixedBs: null,
+          monthlyIncome: 200,
+        },
+      }),
+      bcv: { vesPerUsd: 40 },
+    });
+
+    expect(fixture.componentInstance.incomeMode).toBe('BS');
+    expect(fixture.componentInstance.income).toBe('8000.00');
+  });
+
+  it('parte y parte sin montos guardados deja los campos vacíos', async () => {
+    await mount({
+      state: meState({
+        preferences: {
+          ...usdPreferences(0),
+          incomeMode: 'MIXED',
+          monthlyIncomeUsd: null,
+          incomeFixedBs: null,
+        },
+      }),
+      bcv: { vesPerUsd: 40 },
+    });
+
+    expect(fixture.componentInstance.incomeUsd).toBe('');
+    expect(fixture.componentInstance.incomeBs).toBe('');
+  });
+
+  it('avisa si la tasa BCV viene de caché o de respaldo', async () => {
+    await mount({
+      state: meState({ preferences: null, needsMonthlyIncomeSetup: true }),
+      bcv: { vesPerUsd: 40, fromLocalCache: true },
+    });
+    fixture.componentInstance.selectIncomeMode('BS');
+    fixture.detectChanges();
+    await fixture.whenStable();
+    expect(fixture.componentInstance.bcvError).toContain(
+      'última tasa guardada',
+    );
+
+    await mount({
+      state: meState({ preferences: null, needsMonthlyIncomeSetup: true }),
+      bcv: { vesPerUsd: 40, stale: true },
+    });
+    fixture.componentInstance.selectIncomeMode('BS');
+    fixture.detectChanges();
+    await fixture.whenStable();
+    expect(fixture.componentInstance.bcvError).toContain('Tasa de respaldo');
+  });
+
+  it('sin tasa, los totales mixtos quedan en null', async () => {
+    await mount({
+      state: meState({ preferences: null, needsMonthlyIncomeSetup: true }),
+      bcv: { vesPerUsd: 0 },
+    });
+    const form = fixture.componentInstance;
+    form.selectIncomeMode('MIXED');
+    expect(form.mixedBsUsdEquivalent).toBeNull();
+    expect(form.mixedTotalUsd).toBeNull();
+    expect(form.incomeUsdEquivalent).toBeNull();
+  });
+
+  it('no guarda si faltan categorías o el sobrante del mes nuevo', async () => {
+    await mount({
+      state: meState({
+        preferences: usdPreferences(1500),
+        monthRenewal: {
+          closingMonthYmd: '2026-11-01',
+          surplusUsd: 80,
+          requiresSurplusPrompt: true,
+        },
+      }),
+    });
+    const form = fixture.componentInstance;
+    form.categories = [];
+    form.handleSubmit();
+    expect(form.saveError).toContain('completa todos los campos');
+
+    form.categories = ['Comida'];
+    form.handleSubmit();
+    expect(form.saveError).toContain('saldo sobrante');
+    expect(meApi.updatePreferences).not.toHaveBeenCalled();
+  });
+
+  it('guarda USD y BS cuando el monto es válido', async () => {
+    await mount({
+      state: meState({ preferences: null, needsMonthlyIncomeSetup: true }),
+    });
+    const form = fixture.componentInstance;
+    form.income = '180';
+    form.handleSubmit();
+    expect(meApi.updatePreferences).toHaveBeenCalled();
+    expect(meApi.updatePreferences.calls.mostRecent().args[0].incomeMode).toBe(
+      'USD',
+    );
+
+    await mount({
+      state: meState({ preferences: null, needsMonthlyIncomeSetup: true }),
+      bcv: { vesPerUsd: 40 },
+    });
+    fixture.componentInstance.selectIncomeMode('BS');
+    fixture.detectChanges();
+    await fixture.whenStable();
+    fixture.componentInstance.income = '8000';
+    fixture.componentInstance.handleSubmit();
+    const bsBody = meApi.updatePreferences.calls.mostRecent().args[0] as {
+      incomeMode: string;
+      monthlyIncomeBs: number;
+    };
+    expect(bsBody.incomeMode).toBe('BS');
+    expect(bsBody.monthlyIncomeBs).toBe(8000);
+  });
+
+  it('rechaza ingreso vacío o en cero en USD, BS y parte y parte', async () => {
+    await mount({
+      state: meState({ preferences: null, needsMonthlyIncomeSetup: true }),
+    });
+    const usd = fixture.componentInstance;
+    usd.income = '';
+    usd.handleSubmit();
+    expect(usd.saveError).toContain('completa todos los campos');
+    usd.income = '0';
+    usd.handleSubmit();
+    expect(usd.saveError).toContain('mayor que cero');
+
+    await mount({
+      state: meState({ preferences: null, needsMonthlyIncomeSetup: true }),
+      bcv: { vesPerUsd: 40, fail: true },
+    });
+    const bs = fixture.componentInstance;
+    bs.selectIncomeMode('BS');
+    bs.income = '';
+    bs.handleSubmit();
+    expect(bs.saveError).toContain('completa todos los campos');
+    bs.income = '0';
+    bs.handleSubmit();
+    expect(bs.saveError).toContain('mayor que cero');
+    bs.income = '8000';
+    bs.handleSubmit();
+    expect(bs.saveError).toContain('tasa BCV');
+
+    bs.selectIncomeMode('MIXED');
+    bs.incomeUsd = '';
+    bs.incomeBs = '8000';
+    bs.handleSubmit();
+    expect(bs.saveError).toContain('completa todos los campos');
+  });
+
+  it('en edición desde gastos guarda y vuelve a /expenses', async () => {
+    await mount({
+      query: { from: 'expenses' },
+      state: meState({ preferences: usdPreferences(1500) }),
+    });
+    const form = fixture.componentInstance;
+    form.cutoffDay = 15;
+    form.income = '1600';
+    form.handleSubmit();
+    await fixture.whenStable();
+
+    expect(
+      meApi.updatePreferences.calls.mostRecent().args[0].budgetCycle,
+    ).toEqual({ mode: 'monthly_cutoff', cutoffDay: 15 });
+    expect(navigate).toHaveBeenCalledWith(['/expenses']);
+  });
+
+  it('en renovación con sobrante envía applySurplus y relee el estado', async () => {
+    await mount({
+      state: meState({
+        preferences: usdPreferences(1500),
+        monthRenewal: {
+          closingMonthYmd: '2026-11-01',
+          surplusUsd: 80,
+          requiresSurplusPrompt: true,
+        },
+      }),
+    });
+    const form = fixture.componentInstance;
+    form.setApplySurplus(false);
+    form.income = '1500';
+    form.handleSubmit();
+    await fixture.whenStable();
+
+    expect(
+      meApi.updatePreferences.calls.mostRecent().args[0].applySurplus,
+    ).toBe(false);
+    expect(meApi.getState).toHaveBeenCalled();
+    form.goBack();
+    expect(navigate).toHaveBeenCalled();
+  });
+
+  it('si guardar responde 401 cierra la sesión', async () => {
+    await mount({
+      state: meState({ preferences: null, needsMonthlyIncomeSetup: true }),
+    });
+    meApi.updatePreferences.and.returnValue(
+      throwError(
+        () =>
+          new HttpErrorResponse({ status: 401, statusText: 'Unauthorized' }),
+      ),
+    );
+    fixture.componentInstance.income = '180';
+    fixture.componentInstance.handleSubmit();
+    await fixture.whenStable();
+
+    expect(fixture.componentInstance.saveError).toContain('sesión expiró');
+    expect(navigate).toHaveBeenCalledWith(['/login']);
+  });
+
+  it('si guardar no llega al API muestra el aviso de conexión', async () => {
+    await mount({
+      state: meState({ preferences: null, needsMonthlyIncomeSetup: true }),
+    });
+    meApi.updatePreferences.and.returnValue(
+      throwError(
+        () =>
+          new HttpErrorResponse({
+            status: 0,
+            statusText: 'Unknown Error',
+          }),
+      ),
+    );
+    fixture.componentInstance.income = '180';
+    fixture.componentInstance.handleSubmit();
+    await fixture.whenStable();
+
+    expect(fixture.componentInstance.saveError).toContain(
+      'No se pudo conectar',
+    );
+  });
+
+  it('si el periodo o el ciclo no vienen, el formulario igual carga', async () => {
+    const pref = usdPreferences(1500);
+    await mount({
+      state: meState({
+        preferences: {
+          ...pref,
+          budgetCycle: undefined as unknown as typeof pref.budgetCycle,
+        },
+        activePeriod: null as unknown as MeState['activePeriod'],
+      }),
+    });
+
+    expect(fixture.componentInstance.cutoffDay).toBe(1);
+    expect(fixture.componentInstance.income).toMatch(/1500/);
+  });
+
+  it('si falla el guardado de renovación deja el error y no navega', async () => {
+    await mount({
+      state: meState({
+        preferences: usdPreferences(1500),
+        monthRenewal: {
+          closingMonthYmd: '2026-11-01',
+          surplusUsd: 80,
+          requiresSurplusPrompt: true,
+        },
+      }),
+    });
+    meApi.updatePreferences.and.returnValue(
+      throwError(() => new Error('renewal')),
+    );
+    fixture.componentInstance.setApplySurplus(true);
+    fixture.componentInstance.income = '1500';
+    fixture.componentInstance.handleSubmit();
+    await fixture.whenStable();
+
+    expect(fixture.componentInstance.saveError).toContain('renewal');
+    expect(navigate).not.toHaveBeenCalledWith(['/expenses']);
+  });
+
+  it('si la relectura posterior a renovar falla muestra el error', async () => {
+    await mount({
+      state: meState({
+        preferences: usdPreferences(1500),
+        monthRenewal: {
+          closingMonthYmd: '2026-11-01',
+          surplusUsd: 80,
+          requiresSurplusPrompt: true,
+        },
+      }),
+    });
+    meApi.getState.and.returnValue(throwError(() => new Error('releer')));
+    fixture.componentInstance.setApplySurplus(true);
+    fixture.componentInstance.income = '1500';
+    fixture.componentInstance.handleSubmit();
+    await fixture.whenStable();
+
+    expect(fixture.componentInstance.saveError).toContain('releer');
+  });
+
+  it('un error HTTP con Unknown Error usa el aviso de conexión', async () => {
+    await mount({
+      state: meState({ preferences: null, needsMonthlyIncomeSetup: true }),
+    });
+    meApi.updatePreferences.and.returnValue(
+      throwError(
+        () =>
+          new HttpErrorResponse({
+            status: 502,
+            statusText: 'Unknown Error',
+          }),
+      ),
+    );
+    fixture.componentInstance.income = '180';
+    fixture.componentInstance.handleSubmit();
+    await fixture.whenStable();
+
+    expect(fixture.componentInstance.saveError).toContain(
+      'No se pudo conectar',
+    );
   });
 });
