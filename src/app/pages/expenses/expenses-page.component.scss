@@ -118,6 +118,13 @@
   padding-bottom: 6.5rem;
 }
 
+/* En 390px la barra flotante tapa el final de la lista al entrar. */
+@media (max-width: 1023px) {
+  .expenses-column-inner {
+    padding-bottom: 8.75rem;
+  }
+}
+
 @media (min-width: 1024px) {
   .expenses-sidebar {
     transform: translateX(0);

@@ -19,7 +19,7 @@
     <div class="mb-8">
       <img
         src="/prueba-logo.png"
-        alt="Finflow"
+        alt="Spend$ave"
         class="h-14 w-auto object-contain mx-auto"
       />
       <p
@@ -304,6 +304,15 @@
           </div>
         </div>
 
+        @if (comparisonUnavailableNotice) {
+          <p
+            role="status"
+            class="glass-panel rounded-xl px-3 py-2 mb-5 text-sm text-foreground"
+          >
+            La comparación de pagos no está disponible.
+          </p>
+        }
+
         @if (
           officialBcvToday() ||
           ctx.bsIncomeNarrative() ||
@@ -331,9 +340,7 @@
                   <span>· {{ ctx.bsIncomeNarrative() }}</span>
                 }
                 @if (officialBcvToday()?.stale || ctx.bcvQuoteIsStale()) {
-                  <span class="text-primary font-semibold"
-                    >· última tasa en caché</span
-                  >
+                  <span class="text-primary font-semibold">· tasa actual</span>
                 }
               </span>
               <span
@@ -439,14 +446,14 @@
                 <p class="mt-0.5">BCV oficial · {{ bcvHdr.rateDate }}</p>
                 @if (bcvHdr.stale) {
                   <span class="block text-primary font-medium mt-0.5"
-                    >última tasa en caché</span
+                    >tasa actual</span
                   >
                 }
               } @else {
                 <p>Referencia BCV al registrar gastos</p>
                 @if (ctx.bcvQuoteIsStale()) {
                   <span class="block text-primary font-medium mt-0.5"
-                    >última tasa en caché</span
+                    >tasa actual</span
                   >
                 }
               }
@@ -552,7 +559,7 @@
           </div>
         }
 
-        <div class="flex gap-2 mb-4">
+        <div class="expenses-board-tabs flex gap-2 mb-4">
           <button
             type="button"
             (click)="boardTab.set('expenses')"
@@ -580,7 +587,9 @@
         </div>
 
         @if (boardTab() === 'expenses') {
-          <div class="flex items-center justify-between mb-4 gap-2">
+          <div
+            class="expenses-list-toolbar flex items-center justify-between mb-4 gap-2"
+          >
             <h2 class="text-lg font-bold text-foreground tracking-tight">
               Mis gastos
             </h2>
