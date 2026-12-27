@@ -61,7 +61,11 @@
         </svg>
       </div>
       <h1 class="text-3xl font-bold text-center text-foreground mb-2">
-        Crear Perfiles
+        @if (profiles.length > 0) {
+          Tus perfiles
+        } @else {
+          Crear Perfiles
+        }
       </h1>
       <p class="text-center text-muted-foreground mb-6">
         Gestiona gastos familiares o grupales
@@ -175,7 +179,7 @@
               name="profileName"
               [(ngModel)]="profileName"
               (keydown)="onNameKeydown($event)"
-              placeholder="Ej: Familia García, Amigos del trabajo..."
+              placeholder="Ej: Familia García"
               class="flex-1 px-4 py-3 border border-border rounded-lg focus:ring-2 focus:ring-ring focus:border-transparent"
             />
             <button

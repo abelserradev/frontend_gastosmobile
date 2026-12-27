@@ -108,8 +108,13 @@
         <label
           class="block text-sm font-medium text-foreground mb-1"
           for="expense-payment-date"
-          >Fecha del pago *</label
         >
+          @if (defaultCurrency() === 'BS') {
+            Fecha del pago *
+          } @else {
+            Fecha del pago
+          }
+        </label>
         <input
           id="expense-payment-date"
           type="date"

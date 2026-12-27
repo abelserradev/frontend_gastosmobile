@@ -26,6 +26,7 @@ FROM nginx:1.30.7-alpine
 
 COPY nginx.default.conf /etc/nginx/conf.d/default.conf
 COPY --from=build /app/dist/web/browser /usr/share/nginx/html
+COPY --from=build /app/public/gastos-mobile.apk /usr/share/nginx/html/gastos-mobile.apk
 
 EXPOSE 80
 

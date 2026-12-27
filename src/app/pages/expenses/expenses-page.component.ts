@@ -13,7 +13,7 @@ import {
   viewChild,
 } from '@angular/core';
 import { FormsModule } from '@angular/forms';
-import { Router, RouterLink } from '@angular/router';
+import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { ChartData, ChartOptions } from 'chart.js';
 import { AppContextService } from '../../core/app-context.service';
 import { navigateFromExpensesMenu } from '../../core/app-navigation.util';
@@ -137,7 +137,16 @@ export class ExpensesPageComponent implements OnInit, OnDestroy {
   private readonly meApi = inject(MeApiService);
   readonly auth = inject(AuthService);
   private readonly router = inject(Router);
+  private readonly route = inject(ActivatedRoute);
   private readonly injector = inject(Injector);
+
+  /** El guard de /comparar redirige aquí con ?feature=comparar-no-disponible. */
+  get comparisonUnavailableNotice(): boolean {
+    return (
+      this.route.snapshot.queryParamMap.get('feature') ===
+      'comparar-no-disponible'
+    );
+  }
 
   /** Miniaturas OCR en hover; se liberan al destruir la vista. */
   private readonly receiptBlobCache = new Map<string, string>();
