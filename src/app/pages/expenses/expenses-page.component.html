@@ -432,6 +432,13 @@
                   registrados
                 </p>
               }
+              @if (
+                ctx.incomeMode() === 'MIXED' && ctx.monthlyIncomeUsd() != null
+              ) {
+                <p class="text-xs text-muted-foreground font-mono mt-1">
+                  {{ ctx.monthlyIncomeUsd() | number: '1.2-2' }} USD fijos
+                </p>
+              }
               @if (ctx.incomeFixedBs() != null) {
                 <p class="text-xs text-muted-foreground font-mono mt-1">
                   {{ ctx.incomeFixedBs() | number: '1.2-2' }} Bs. nominales

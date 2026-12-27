@@ -37,9 +37,13 @@ export interface ActivePeriod {
   isCutoffToday: boolean;
 }
 
+export type IncomeMode = 'USD' | 'BS' | 'MIXED';
+
 export interface MePreferences {
   defaultCurrency: CurrencyCode;
+  incomeMode?: IncomeMode;
   monthlyIncome: number;
+  monthlyIncomeUsd?: number | null;
   incomeFixedBs: number | null;
   /** YYYY-MM-DD del mes confirmado para el ingreso. */
   incomeReferenceMonth: string | null;
@@ -57,14 +61,15 @@ export interface MePreferences {
   budgetCycle: BudgetCycle;
 }
 
-export type MePreferencesPut = (
-  | { defaultCurrency: 'USD'; monthlyIncome: number }
-  | { defaultCurrency: 'BS'; monthlyIncomeBs: number }
-) & {
+export interface MePreferencesPut {
+  defaultCurrency: 'USD' | 'BS';
+  incomeMode?: IncomeMode;
+  monthlyIncome?: number;
+  monthlyIncomeBs?: number;
   applySurplus?: boolean;
   /** Configuración del ciclo presupuestario (FEAT-001). */
   budgetCycle?: BudgetCycle;
-};
+}
 
 export interface MeMonthRenewal {
   closingMonthYmd: string;
