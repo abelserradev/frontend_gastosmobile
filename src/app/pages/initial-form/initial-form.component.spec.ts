@@ -1,7 +1,7 @@
 import { convertToParamMap, provideRouter, Router } from '@angular/router';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { ActivatedRoute } from '@angular/router';
-import { of } from 'rxjs';
+import { of, throwError } from 'rxjs';
 import { AuthService } from '../../core/auth.service';
 import {
   MeApiService,
@@ -13,7 +13,9 @@ import { InitialFormComponent } from './initial-form.component';
 function usdPreferences(monthlyIncome: number): MePreferences {
   return {
     defaultCurrency: 'USD',
+    incomeMode: 'USD',
     monthlyIncome,
+    monthlyIncomeUsd: null,
     incomeFixedBs: null,
     incomeReferenceMonth: '2026-12-01',
     monthlyIncomeUsdAtRegistration: monthlyIncome,
@@ -56,13 +58,21 @@ function meState(partial: Partial<MeState> = {}): MeState {
 describe('InitialFormComponent', () => {
   let fixture: ComponentFixture<InitialFormComponent>;
   let navigate: jasmine.Spy;
-  let meApi: { getState: jasmine.Spy; rolloverMonth: jasmine.Spy };
+  let meApi: {
+    getState: jasmine.Spy;
+    rolloverMonth: jasmine.Spy;
+    updatePreferences: jasmine.Spy;
+    replaceCategories: jasmine.Spy;
+    getBcvOfficialRateResilient: jasmine.Spy;
+  };
 
   async function mount(opts: {
     query?: Record<string, string>;
     state?: MeState;
+    bcv?: { vesPerUsd: number; fail?: boolean };
   }): Promise<void> {
     navigate = jasmine.createSpy('navigate').and.resolveTo(true);
+    const rate = opts.bcv?.vesPerUsd ?? 40;
     meApi = {
       getState: jasmine
         .createSpy('getState')
@@ -70,6 +80,25 @@ describe('InitialFormComponent', () => {
       rolloverMonth: jasmine
         .createSpy('rolloverMonth')
         .and.returnValue(of(usdPreferences(1500))),
+      updatePreferences: jasmine
+        .createSpy('updatePreferences')
+        .and.returnValue(of(usdPreferences(1500))),
+      replaceCategories: jasmine
+        .createSpy('replaceCategories')
+        .and.returnValue(of([{ id: 'cat-comida', name: 'Comida' }])),
+      getBcvOfficialRateResilient: jasmine
+        .createSpy('getBcvOfficialRateResilient')
+        .and.returnValue(
+          opts.bcv?.fail
+            ? throwError(() => new Error('bcv'))
+            : of({
+                date: '2026-12-27',
+                vesPerUsd: rate,
+                rateDate: '2026-12-27',
+                stale: false,
+                fromLocalCache: false,
+              }),
+        ),
     };
 
     await TestBed.configureTestingModule({
@@ -176,5 +205,106 @@ describe('InitialFormComponent', () => {
     expect((fixture.nativeElement as HTMLElement).textContent).toContain(
       'Saldo sobrante',
     );
+  });
+
+  it('S1: /setup muestra USD, BS y Parte y parte', async () => {
+    await mount({
+      state: meState({ preferences: null, needsMonthlyIncomeSetup: true }),
+    });
+
+    const text = (fixture.nativeElement as HTMLElement).textContent ?? '';
+    expect(text).toContain('USD ($)');
+    expect(text).toContain('BS (Bs.)');
+    expect(text).toContain('Parte y parte');
+  });
+
+  it('S3: parte y parte recarga ambos montos y muestra el total en USD', async () => {
+    await mount({
+      state: meState({
+        preferences: {
+          ...usdPreferences(600),
+          defaultCurrency: 'BS',
+          incomeMode: 'MIXED',
+          monthlyIncome: 600,
+          monthlyIncomeUsd: 400,
+          incomeFixedBs: 8000,
+          effectiveMonthlyIncomeUsd: 600,
+        },
+      }),
+      bcv: { vesPerUsd: 40 },
+    });
+    fixture.detectChanges();
+
+    const usd = (fixture.nativeElement as HTMLElement).querySelector(
+      '#monthly-income-usd',
+    ) as HTMLInputElement | null;
+    const bs = (fixture.nativeElement as HTMLElement).querySelector(
+      '#monthly-income-bs',
+    ) as HTMLInputElement | null;
+    expect(usd?.value).toMatch(/400/);
+    expect(bs?.value).toMatch(/8000/);
+    expect((fixture.nativeElement as HTMLElement).textContent).toContain(
+      'Moneda para registrar gastos',
+    );
+    expect((fixture.nativeElement as HTMLElement).textContent).toMatch(
+      /600\.00|\$600/,
+    );
+  });
+
+  it('S4: parte y parte con un monto en cero no guarda y avisa en español', async () => {
+    await mount({
+      state: meState({ preferences: null, needsMonthlyIncomeSetup: true }),
+      bcv: { vesPerUsd: 40 },
+    });
+    fixture.componentInstance.selectIncomeMode('MIXED');
+    fixture.componentInstance.incomeUsd = '400';
+    fixture.componentInstance.incomeBs = '0';
+    fixture.componentInstance.handleSubmit();
+    fixture.detectChanges();
+
+    expect(meApi.updatePreferences).not.toHaveBeenCalled();
+    expect(fixture.componentInstance.saveError).toMatch(/mayores que cero/i);
+  });
+
+  it('S4: parte y parte sin tasa BCV no guarda', async () => {
+    await mount({
+      state: meState({ preferences: null, needsMonthlyIncomeSetup: true }),
+      bcv: { vesPerUsd: 40, fail: true },
+    });
+    fixture.componentInstance.selectIncomeMode('MIXED');
+    fixture.detectChanges();
+    await fixture.whenStable();
+    fixture.componentInstance.incomeUsd = '400';
+    fixture.componentInstance.incomeBs = '8000';
+    fixture.componentInstance.handleSubmit();
+
+    expect(meApi.updatePreferences).not.toHaveBeenCalled();
+    expect(fixture.componentInstance.saveError).toMatch(/tasa BCV/i);
+  });
+
+  it('S6: parte y parte envía la moneda de captura aparte del modo mixto', async () => {
+    await mount({
+      state: meState({ preferences: null, needsMonthlyIncomeSetup: true }),
+      bcv: { vesPerUsd: 40 },
+    });
+    fixture.componentInstance.selectIncomeMode('MIXED');
+    fixture.detectChanges();
+    await fixture.whenStable();
+    fixture.componentInstance.selectCaptureCurrency('BS');
+    fixture.componentInstance.incomeUsd = '400';
+    fixture.componentInstance.incomeBs = '8000';
+    fixture.componentInstance.handleSubmit();
+
+    expect(meApi.updatePreferences).toHaveBeenCalled();
+    const body = meApi.updatePreferences.calls.mostRecent().args[0] as {
+      incomeMode: string;
+      defaultCurrency: string;
+      monthlyIncome: number;
+      monthlyIncomeBs: number;
+    };
+    expect(body.incomeMode).toBe('MIXED');
+    expect(body.defaultCurrency).toBe('BS');
+    expect(body.monthlyIncome).toBe(400);
+    expect(body.monthlyIncomeBs).toBe(8000);
   });
 });
