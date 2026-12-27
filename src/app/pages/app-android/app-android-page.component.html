@@ -29,7 +29,7 @@
         <p class="text-sm font-semibold text-green-800 mb-1">
           ✅ Tu acceso está habilitado
         </p>
-        <p class="text-xs text-green-700 break-all">
+        <p class="text-xs text-green-700 break-words">
           {{ auth.email() }}
         </p>
       </div>
@@ -109,7 +109,7 @@
               </p>
               <p class="text-xs text-muted-foreground mt-0.5">
                 Usa el mismo correo con el que te registraste en la web:
-                <strong class="break-all">{{ auth.email() }}</strong>
+                <strong class="break-words">{{ auth.email() }}</strong>
               </p>
             </div>
           </li>

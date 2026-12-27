@@ -1,15 +1,18 @@
-// En móvil la barra flotante de gastos compite con el FAB en la esquina derecha
+// En móvil la barra flotante de gastos compite con el FAB; a la izquierda
+// deja libre la pestaña Ingresos y Descargar CSV.
 :host {
   --help-chat-fab-bottom: 1.25rem;
+  --help-chat-fab-side: 1.25rem;
 
   @media (max-width: 1023px) {
     --help-chat-fab-bottom: 6rem;
+    --help-chat-fab-side: 1rem;
   }
 }
 
 .help-chat-fab {
   position: fixed;
-  right: 1.25rem;
+  right: var(--help-chat-fab-side);
   bottom: var(--help-chat-fab-bottom);
   z-index: 50;
   width: 3.25rem;
@@ -26,7 +29,7 @@
 
 .help-chat-panel {
   position: fixed;
-  right: 1.25rem;
+  right: var(--help-chat-fab-side);
   bottom: calc(var(--help-chat-fab-bottom) + 3.25rem + 1rem);
   z-index: 50;
   width: min(100vw - 2rem, 22rem);
@@ -36,6 +39,14 @@
   border-radius: 1rem;
   overflow: hidden;
   box-shadow: 0 16px 40px rgb(0 0 0 / 18%);
+}
+
+@media (max-width: 1023px) {
+  .help-chat-fab,
+  .help-chat-panel {
+    right: auto;
+    left: var(--help-chat-fab-side);
+  }
 }
 
 .help-chat-header {

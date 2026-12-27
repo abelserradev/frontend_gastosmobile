@@ -16,10 +16,7 @@ import { AuthService } from '../../core/auth.service';
 import { formatApiHttpError } from '../../core/http-error.util';
 import { MeApiService, type MePreferencesPut } from '../../core/me-api.service';
 import { routePathForMeState } from '../../core/me-route.util';
-import {
-  getStateWithAutoRollover,
-  needsSetupScreen,
-} from '../../core/month-renewal.util';
+import { getStateWithAutoRollover } from '../../core/month-renewal.util';
 import {
   effectiveCutoffDayForYmd,
   todayYmdCaracas,
@@ -98,10 +95,8 @@ export class InitialFormComponent implements OnInit {
     getStateWithAutoRollover(this.meApi).subscribe({
       next: (s) => {
         this.loadError = null;
-        if (!needsSetupScreen(s) && !this.fromExpenses) {
-          void this.router.navigate([routePathForMeState(s)]);
-          return;
-        }
+        // El atrás del navegador y profiles.goBack llegan a /setup sin query.
+        // Si ya hay preferencias, el formulario tiene que quedarse para corregir el ingreso.
         this.monthlyRenewal =
           s.preferences != null &&
           Boolean(s.monthRenewal?.requiresSurplusPrompt);
