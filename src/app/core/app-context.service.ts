@@ -2,6 +2,7 @@ import { computed, Injectable, signal } from '@angular/core';
 import type {
   ActivePeriod,
   BudgetCycle,
+  IncomeMode,
   MePreferences,
 } from './me-api.service';
 
@@ -64,6 +65,8 @@ export interface IncomeItem {
 @Injectable({ providedIn: 'root' })
 export class AppContextService {
   readonly currency = signal<CurrencyCode>('USD');
+  readonly incomeMode = signal<IncomeMode>('USD');
+  readonly monthlyIncomeUsd = signal<number | null>(null);
   readonly monthlyIncome = signal<number>(0);
   readonly carryoverUsd = signal<number>(0);
   readonly effectiveMonthlyIncome = signal<number>(0);
@@ -118,6 +121,12 @@ export class AppContextService {
 
   syncFromMePreferences(pref: MePreferences): void {
     this.setCurrency(pref.defaultCurrency);
+    this.incomeMode.set(
+      pref.incomeMode ?? (pref.defaultCurrency === 'BS' ? 'BS' : 'USD'),
+    );
+    this.monthlyIncomeUsd.set(
+      pref.incomeMode === 'MIXED' ? (pref.monthlyIncomeUsd ?? null) : null,
+    );
     this.setMonthlyIncome(pref.monthlyIncome);
     this.carryoverUsd.set(pref.carryoverUsd ?? 0);
     this.effectiveMonthlyIncome.set(

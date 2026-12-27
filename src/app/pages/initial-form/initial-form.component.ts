@@ -14,7 +14,12 @@ import {
 } from '../../core/app-context.service';
 import { AuthService } from '../../core/auth.service';
 import { formatApiHttpError } from '../../core/http-error.util';
-import { MeApiService, type MePreferencesPut } from '../../core/me-api.service';
+import {
+  MeApiService,
+  type IncomeMode,
+  type MePreferences,
+  type MePreferencesPut,
+} from '../../core/me-api.service';
 import { routePathForMeState } from '../../core/me-route.util';
 import { getStateWithAutoRollover } from '../../core/month-renewal.util';
 import {
@@ -35,11 +40,16 @@ export class InitialFormComponent implements OnInit {
   private readonly meApi = inject(MeApiService);
   private readonly auth = inject(AuthService);
 
+  /** Modo de cobro. Distinto de `currency`, que es la moneda de captura. */
+  incomeMode: IncomeMode = 'USD';
+  /** Moneda para registrar gastos e ingresos extra. En USD/BS coincide con el modo. */
   currency: CurrencyCode = 'USD';
   income = '';
+  incomeUsd = '';
+  incomeBs = '';
   categoryInput = '';
   categoryDraftError: string | null = null;
-  /** Bs por 1 USD (DolarApi); solo cuando moneda es BS. */
+  /** Bs por 1 USD (DolarApi); hace falta si hay parte en bolívares. */
   bcvVesPerUsd: number | null = null;
   bcvRateDisplayDate = '';
   bcvLoading = false;
@@ -87,6 +97,10 @@ export class InitialFormComponent implements OnInit {
     return this.monthlyRenewal && this.surplusUsd > 0;
   }
 
+  get needsBcvRate(): boolean {
+    return this.incomeMode === 'BS' || this.incomeMode === 'MIXED';
+  }
+
   ngOnInit(): void {
     if (!this.auth.hasSession()) {
       void this.router.navigate(['/login']);
@@ -105,26 +119,7 @@ export class InitialFormComponent implements OnInit {
         this.appContext.syncActivePeriod(s.activePeriod ?? null);
 
         if (s.preferences) {
-          this.currency = s.preferences.defaultCurrency;
-          this.appContext.syncFromMePreferences(s.preferences);
-          // FEAT-001: Cargar día de corte configurado (default 1)
-          this.cutoffDay = Number(s.preferences.budgetCycle?.cutoffDay ?? 1);
-          const incomeUsd = s.preferences.monthlyIncome;
-          if (this.currency === 'BS') {
-            const storedNominalBs = s.preferences.incomeFixedBs;
-            if (storedNominalBs === null) {
-              this.loadBcvRate(() => {
-                if (this.bcvVesPerUsd !== null && incomeUsd > 0) {
-                  this.income = (incomeUsd * this.bcvVesPerUsd).toFixed(2);
-                }
-              });
-            } else {
-              this.income = String(storedNominalBs);
-              this.loadBcvRate();
-            }
-          } else {
-            this.income = String(incomeUsd);
-          }
+          this.applyLoadedPreferences(s.preferences);
         } else {
           this.appContext.setBsIncomeContext({
             incomeFixedBs: null,
@@ -177,13 +172,64 @@ export class InitialFormComponent implements OnInit {
     }
   }
 
-  selectCurrency(code: CurrencyCode): void {
-    this.currency = code;
-    if (code === 'BS') {
+  selectIncomeMode(mode: IncomeMode): void {
+    // Si venía de un solo monto, no perder lo ya escrito al pasar a parte y parte.
+    if (mode === 'MIXED' && this.incomeMode !== 'MIXED' && this.income) {
+      if (this.incomeMode === 'USD' && !this.incomeUsd) {
+        this.incomeUsd = this.income;
+      }
+      if (this.incomeMode === 'BS' && !this.incomeBs) {
+        this.incomeBs = this.income;
+      }
+    }
+    this.incomeMode = mode;
+    if (mode === 'USD' || mode === 'BS') {
+      this.currency = mode;
+    }
+    if (this.needsBcvRate) {
       this.loadBcvRate();
     } else {
       this.bcvError = null;
     }
+  }
+
+  selectCaptureCurrency(code: CurrencyCode): void {
+    this.currency = code;
+  }
+
+  private applyLoadedPreferences(pref: MePreferences): void {
+    const mode =
+      pref.incomeMode ?? (pref.defaultCurrency === 'BS' ? 'BS' : 'USD');
+    this.incomeMode = mode;
+    // La captura sigue en USD o BS aunque el cobro sea mixto.
+    this.currency = pref.defaultCurrency === 'BS' ? 'BS' : 'USD';
+    this.appContext.syncFromMePreferences(pref);
+    // FEAT-001: Cargar día de corte configurado (default 1)
+    this.cutoffDay = Number(pref.budgetCycle?.cutoffDay ?? 1);
+    if (mode === 'MIXED') {
+      this.incomeUsd =
+        pref.monthlyIncomeUsd != null ? String(pref.monthlyIncomeUsd) : '';
+      this.incomeBs =
+        pref.incomeFixedBs != null ? String(pref.incomeFixedBs) : '';
+      this.loadBcvRate();
+      return;
+    }
+    if (mode === 'BS') {
+      const storedNominalBs = pref.incomeFixedBs;
+      if (storedNominalBs === null) {
+        // Cliente viejo: solo quedó el USD congelado; se reconstruye el nominal con la tasa de hoy.
+        this.loadBcvRate(() => {
+          if (this.bcvVesPerUsd !== null && pref.monthlyIncome > 0) {
+            this.income = (pref.monthlyIncome * this.bcvVesPerUsd).toFixed(2);
+          }
+        });
+      } else {
+        this.income = String(storedNominalBs);
+        this.loadBcvRate();
+      }
+      return;
+    }
+    this.income = String(pref.monthlyIncome);
   }
 
   private loadBcvRate(after?: () => void): void {
@@ -215,16 +261,23 @@ export class InitialFormComponent implements OnInit {
     });
   }
 
-  /** Monto numérico del input de ingreso. */
+  /** Monto numérico del input de ingreso de un solo modo. */
   get incomeAmount(): number {
-    const n = Number.parseFloat(String(this.income).replace(',', '.'));
-    return Number.isNaN(n) ? 0 : n;
+    return this.parseAmount(this.income);
+  }
+
+  get incomeUsdAmount(): number {
+    return this.parseAmount(this.incomeUsd);
+  }
+
+  get incomeBsAmount(): number {
+    return this.parseAmount(this.incomeBs);
   }
 
   /** Equivalente en USD si el ingreso está en Bs (mismo día que la tasa). */
   get incomeUsdEquivalent(): number | null {
     if (
-      this.currency !== 'BS' ||
+      this.incomeMode !== 'BS' ||
       this.bcvVesPerUsd == null ||
       this.bcvVesPerUsd <= 0
     ) {
@@ -233,9 +286,28 @@ export class InitialFormComponent implements OnInit {
     return this.incomeAmount / this.bcvVesPerUsd;
   }
 
+  get mixedBsUsdEquivalent(): number | null {
+    if (
+      this.incomeMode !== 'MIXED' ||
+      this.bcvVesPerUsd == null ||
+      this.bcvVesPerUsd <= 0
+    ) {
+      return null;
+    }
+    return this.incomeBsAmount / this.bcvVesPerUsd;
+  }
+
+  get mixedTotalUsd(): number | null {
+    const bsUsd = this.mixedBsUsdEquivalent;
+    if (bsUsd == null) {
+      return null;
+    }
+    return this.incomeUsdAmount + bsUsd;
+  }
+
   handleSubmit(): void {
     this.saveError = null;
-    if (!this.income || this.categories.length === 0) {
+    if (this.categories.length === 0) {
       this.saveError = 'Por favor completa todos los campos requeridos';
       return;
     }
@@ -244,33 +316,18 @@ export class InitialFormComponent implements OnInit {
         'Indica si deseas sumar el saldo sobrante al mes entrante';
       return;
     }
-    let putBody: MePreferencesPut;
-    if (this.currency === 'BS') {
-      if (this.bcvVesPerUsd == null || this.bcvVesPerUsd <= 0) {
-        this.saveError =
-          'Espera la tasa BCV o revisa la conexión antes de guardar.';
-        return;
-      }
-      putBody = { defaultCurrency: 'BS', monthlyIncomeBs: this.incomeAmount };
-    } else {
-      const raw = Number.parseFloat(this.income);
-      if (Number.isNaN(raw)) {
-        this.saveError = 'Ingreso mensual no válido';
-        return;
-      }
-      putBody = { defaultCurrency: 'USD', monthlyIncome: raw };
+    const putBody = this.buildPreferencesPut();
+    if (!putBody) {
+      return;
     }
     if (this.hasSurplusPrompt && this.applySurplus !== null) {
-      putBody = { ...putBody, applySurplus: this.applySurplus };
+      putBody.applySurplus = this.applySurplus;
     }
     // FEAT-001: Incluir configuración de ciclo presupuestario (solo si es corte personalizado)
     // Con cutoffDay=1 usamos modo calendario (legacy), con cualquier otro valor usamos monthly_cutoff
-    putBody = {
-      ...putBody,
-      budgetCycle: {
-        mode: this.cutoffDay === 1 ? 'calendar_month' : 'monthly_cutoff',
-        cutoffDay: this.cutoffDay,
-      },
+    putBody.budgetCycle = {
+      mode: this.cutoffDay === 1 ? 'calendar_month' : 'monthly_cutoff',
+      cutoffDay: this.cutoffDay,
     };
     if (this.preferencesOnly) {
       this.saving = true;
@@ -312,6 +369,74 @@ export class InitialFormComponent implements OnInit {
       },
       error: (err: unknown) => this.handleSaveFailure(err),
     });
+  }
+
+  private buildPreferencesPut(): MePreferencesPut | null {
+    if (this.incomeMode === 'MIXED') {
+      if (!this.incomeUsd || !this.incomeBs) {
+        this.saveError = 'Por favor completa todos los campos requeridos';
+        return null;
+      }
+      if (this.incomeUsdAmount <= 0 || this.incomeBsAmount <= 0) {
+        this.saveError =
+          'Los montos en USD y en bolívares deben ser mayores que cero';
+        return null;
+      }
+      if (!this.hasUsableBcvRate()) {
+        this.saveError =
+          'Espera la tasa BCV o revisa la conexión antes de guardar.';
+        return null;
+      }
+      return {
+        incomeMode: 'MIXED',
+        defaultCurrency: this.currency,
+        monthlyIncome: this.incomeUsdAmount,
+        monthlyIncomeBs: this.incomeBsAmount,
+      };
+    }
+    if (this.incomeMode === 'BS') {
+      if (!this.income) {
+        this.saveError = 'Por favor completa todos los campos requeridos';
+        return null;
+      }
+      if (this.incomeAmount <= 0) {
+        this.saveError = 'El ingreso mensual debe ser mayor que cero';
+        return null;
+      }
+      if (!this.hasUsableBcvRate()) {
+        this.saveError =
+          'Espera la tasa BCV o revisa la conexión antes de guardar.';
+        return null;
+      }
+      return {
+        incomeMode: 'BS',
+        defaultCurrency: 'BS',
+        monthlyIncomeBs: this.incomeAmount,
+      };
+    }
+    if (!this.income) {
+      this.saveError = 'Por favor completa todos los campos requeridos';
+      return null;
+    }
+    const raw = Number.parseFloat(this.income);
+    if (Number.isNaN(raw) || raw <= 0) {
+      this.saveError = 'El ingreso mensual debe ser mayor que cero';
+      return null;
+    }
+    return {
+      incomeMode: 'USD',
+      defaultCurrency: 'USD',
+      monthlyIncome: raw,
+    };
+  }
+
+  private hasUsableBcvRate(): boolean {
+    return this.bcvVesPerUsd != null && this.bcvVesPerUsd > 0;
+  }
+
+  private parseAmount(value: string): number {
+    const n = Number.parseFloat(String(value).replace(',', '.'));
+    return Number.isNaN(n) ? 0 : n;
   }
 
   private handleSaveFailure(err: unknown): void {
